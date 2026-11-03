@@ -2,13 +2,14 @@
 {% block title %}My vault{% endblock %}
 {% block content %}
 <section class="page-heading">
-  <div><div class="eyebrow">YOUR PRIVATE SPACE</div><h1>My vault</h1><p class="muted">{{ total_count }} saved {{ 'entry' if total_count == 1 else 'entries' }}{% if query or selected_tag or selected_status or selected_website %} · {{ entries|length }} shown{% endif %}</p>{% if query %}<div class="search-query-indicator" title="Search keyword: {{ query }}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><span>Searched for <strong>{{ query }}</strong></span></div>{% endif %}<div class="verification-counts"><a class="verified-count" href="{{ url_for('index', q=query, tag=selected_tag, website=selected_website, status='verified') }}" aria-label="Show verified accounts"><span class="count-icon">✓</span>{{ verified_count }} verified {{ 'account' if verified_count == 1 else 'accounts' }}</a><a class="unverified-count" href="{{ url_for('index', q=query, tag=selected_tag, website=selected_website, status='unverified') }}" aria-label="Show unverified accounts"><span class="count-icon">×</span>{{ unverified_count }} unverified {{ 'account' if unverified_count == 1 else 'accounts' }}</a></div></div>
+  <div><div class="eyebrow">YOUR PRIVATE SPACE</div><h1>My vault</h1><p class="muted">{{ total_count }} saved {{ 'entry' if total_count == 1 else 'entries' }}{% if query or detail_filter or selected_tag or selected_status or selected_website %} · {{ entries|length }} shown{% endif %}</p>{% if query %}<div class="search-query-indicator" title="Search keyword: {{ query }}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><span>Searched for <strong>{{ query }}</strong></span></div>{% endif %}{% if detail_filter %}<div class="search-query-indicator" title="Detail filters: {{ detail_filter }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"/></svg><span>Filtered by <strong>{{ detail_filter }}</strong></span></div>{% endif %}<div class="verification-counts"><a class="verified-count" href="{{ url_for('index', q=query, filter=detail_filter, tag=selected_tag, website=selected_website, status='verified') }}" aria-label="Show verified accounts"><span class="count-icon">✓</span>{{ verified_count }} verified {{ 'account' if verified_count == 1 else 'accounts' }}</a><a class="unverified-count" href="{{ url_for('index', q=query, filter=detail_filter, tag=selected_tag, website=selected_website, status='unverified') }}" aria-label="Show unverified accounts"><span class="count-icon">×</span>{{ unverified_count }} unverified {{ 'account' if unverified_count == 1 else 'accounts' }}</a></div></div>
   <div class="page-actions"><button class="secondary open-search-dialog" id="open-search-dialog" type="button" aria-haspopup="dialog" aria-controls="search-dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><span>Search</span><kbd>Ctrl + S</kbd></button><details class="import-menu"><summary class="secondary import-button">↑ Import</summary><form method="post" action="{{ url_for('import_vault') }}" enctype="multipart/form-data" class="import-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>JSON or CSV file<span class="import-file-wrap"><input type="file" name="file" accept=".json,.csv,application/json,text/csv" required><button class="remove-import-file" type="button" aria-label="Remove selected file" title="Remove selected file" hidden>×</button></span></label><button class="primary" type="submit">Import entries</button></form></details><div class="export-actions"><a class="secondary export-button" href="{{ url_for('export_json') }}">↓ JSON</a><a class="secondary export-button" href="{{ url_for('export_csv') }}">↓ CSV</a></div><a class="primary add-button" href="{{ url_for('add_entry') }}"><span class="plus">＋</span> Add password</a></div>
 </section>
 <dialog class="search-dialog" id="search-dialog" aria-labelledby="search-dialog-title">
   <div class="search-dialog-heading"><div><div class="eyebrow">QUICK SEARCH</div><h2 id="search-dialog-title">Find in your vault</h2></div><button type="button" class="search-dialog-close" aria-label="Close search">×</button></div>
 <form class="search" method="get" action="{{ url_for('index') }}">
   <div class="search-input-wrap"><span class="search-icon" aria-hidden="true">⌕</span><input id="vault-search" type="search" name="q" value="{{ query }}" placeholder="Search websites, usernames, tags, notes…" aria-label="Search vault" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-suggestions"><div class="search-suggestions" id="search-suggestions" role="listbox" aria-label="Vault suggestions" hidden></div></div>
+  <div class="search-detail-filter"><label for="detail-filter-input">Filter by tag or login detail</label><input id="detail-filter-input" type="text" name="filter" value="{{ detail_filter }}" placeholder="tag: sonal, Email Id: josephtoppo.sxd@gmail.com" autocomplete="off"><span>Combine filters with commas, for example <code>tag: sonal, Email Id: user@example.com</code></span></div>
   {% if tags %}<div class="filter-picker tag-filter-picker">
     <button type="button" class="filter-trigger" role="combobox" aria-label="Filter by tag" aria-haspopup="listbox" aria-expanded="false" aria-controls="tag-filter-options"><span class="filter-current-label">{{ selected_tag if selected_tag else 'All tags' }}</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg></button>
     <div class="filter-options" id="tag-filter-options" role="listbox" aria-label="Filter by tag" hidden>
@@ -66,32 +67,43 @@
   {% for item in entries %}
     <article class="entry-card">
       <div class="site-icon"><span class="site-initial">{{ item.site[:1]|upper }}</span>{% if item.site_icon_url %}<img class="site-logo{% if item.site_icon_url.endswith('stonescape.png') %} site-logo-stonescape{% endif %}" src="{{ item.site_icon_url }}" alt="" aria-hidden="true" loading="lazy" referrerpolicy="no-referrer" onload="this.previousElementSibling.hidden=true" onerror="this.remove()">{% endif %}</div>
-      <div class="entry-main"><div class="site-title-line"><h2>{{ item.site }}</h2>{% if item.site_href %}<a class="site-url-chip" href="{{ item.site_href }}" target="_blank" rel="noopener noreferrer" title="{{ item.site_url }}">↗ {{ item.site_url }}</a>{% elif item.site_url %}<span class="site-url-chip">{{ item.site_url }}</span>{% endif %}<a class="verification-badge {{ 'verified' if item.verified else 'unverified' }}" href="{{ url_for('index', q=query, tag=selected_tag, website=selected_website, status='verified' if item.verified else 'unverified') }}" aria-label="Show {{ 'verified' if item.verified else 'unverified' }} accounts"><span class="verification-mark">{{ '✓' if item.verified else '×' }}</span>{{ 'Verified' if item.verified else 'Unverified' }}</a></div>{% if item.login_ids %}<div class="login-id-list">{% for identifier in item.login_ids %}<span class="login-id-chip"><span class="login-id-type">{{ identifier.type or 'Login ID' }}</span><span class="login-id-value">{{ identifier.value }}</span><button type="button" class="copy-identifier" data-password="{{ identifier.value }}" aria-label="Copy {{ identifier.type or 'Login ID' }}" title="Copy login ID"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></span>{% endfor %}</div>{% elif item.username %}<div class="entry-username">{{ item.username }}<button type="button" class="copy-identifier" data-password="{{ item.username }}" aria-label="Copy username" title="Copy username"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div>{% else %}<div class="entry-username">No login ID</div>{% endif %}{% if item.tags %}<div class="tag-list">{% for tag in item.tags %}<a class="tag" href="{{ url_for('index', q=query, tag=tag) }}">{{ tag }}</a>{% endfor %}</div>{% endif %}{% if item.notes %}<p class="entry-notes">{{ item.notes }}</p>{% endif %}</div>
-      <div class="entry-password">{% if item.password_required is not defined or item.password_required %}<button type="button" class="password-open-trigger" data-password="{{ item.password }}" data-site="{{ item.site }}" data-site-url="{{ item.site_url }}" data-site-href="{{ item.site_href }}" data-tags="{{ item.tags|tojson|forceescape }}" data-login-ids="{{ item.get('login_ids', [])|tojson|forceescape }}" data-username="{{ item.username or '' }}" aria-haspopup="dialog" aria-controls="password-viewer" aria-label="View credentials for {{ item.site }}">{% if item.auth_method == 'password_and_2fa' %}<span class="muted small">PASSWORD + 2FA</span>{% elif item.auth_method == 'password_and_google' %}<span class="muted small">PASSWORD + GOOGLE</span>{% else %}<span class="muted small">PASSWORD</span>{% endif %}<span class="masked">••••••••••••</span><span class="password-open-hint" aria-hidden="true">View &amp; copy&nbsp; ↗</span></button>{% else %}<span class="muted small">{{ 'GOOGLE SIGN-IN' if item.auth_method == 'google_sign_in' else ('MOBILE OTP' if item.auth_method == 'mobile_otp' else 'SIGN-IN') }}</span><span class="passwordless-indicator">{{ 'Sign in with Google · no site password' if item.auth_method == 'google_sign_in' else ('Mobile number OTP · no password' if item.auth_method == 'mobile_otp' else '2FA only · no password') }}</span>{% endif %}</div>
+      <div class="entry-main"><div class="site-title-line"><h2>{{ item.site }}</h2>{% if item.site_href %}<a class="site-url-chip" href="{{ item.site_href }}" target="_blank" rel="noopener noreferrer" title="{{ item.site_url }}">↗ {{ item.site_url }}</a>{% elif item.site_url %}<span class="site-url-chip">{{ item.site_url }}</span>{% endif %}<a class="verification-badge {{ 'verified' if item.verified else 'unverified' }}" href="{{ url_for('index', q=query, filter=detail_filter, tag=selected_tag, website=selected_website, status='verified' if item.verified else 'unverified') }}" aria-label="Show {{ 'verified' if item.verified else 'unverified' }} accounts"><span class="verification-mark">{{ '✓' if item.verified else '×' }}</span>{{ 'Verified' if item.verified else 'Unverified' }}</a></div>{% if item.login_ids %}<div class="login-id-list">{% for identifier in item.login_ids %}<span class="login-id-chip"><span class="login-id-type">{{ identifier.type or 'Login ID' }}</span><span class="login-id-value">{{ identifier.value }}</span><button type="button" class="copy-identifier" data-password="{{ identifier.value }}" aria-label="Copy {{ identifier.type or 'Login ID' }}" title="Copy login ID"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></span>{% endfor %}</div>{% elif item.username %}<div class="entry-username">{{ item.username }}<button type="button" class="copy-identifier" data-password="{{ item.username }}" aria-label="Copy username" title="Copy username"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div>{% else %}<div class="entry-username">No login ID</div>{% endif %}{% if item.tags %}<div class="tag-list">{% for tag in item.tags %}<a class="tag" href="{{ url_for('index', q=query, filter=detail_filter, tag=tag, status=selected_status, website=selected_website) }}">{{ tag }}</a>{% endfor %}</div>{% endif %}{% if item.notes %}<p class="entry-notes">{{ item.notes }}</p>{% endif %}</div>
+      <div class="entry-password">{% if item.password_required is not defined or item.password_required or item.get('backup_codes') or item.get('backup_file') %}<button type="button" class="password-open-trigger" data-password="{{ item.password or '' }}" data-password-required="{{ 'true' if item.password_required is not defined or item.password_required else 'false' }}" data-backup-codes="{{ item.get('backup_codes', [])|tojson|forceescape }}" data-backup-file-url="{{ url_for('view_backup_file', entry_id=item.id) if item.get('backup_file') else '' }}" data-backup-file-name="{{ (item.get('backup_file') or {}).get('filename', '') }}" data-site="{{ item.site }}" data-site-url="{{ item.site_url }}" data-site-href="{{ item.site_href }}" data-tags="{{ item.tags|tojson|forceescape }}" data-login-ids="{{ item.get('login_ids', [])|tojson|forceescape }}" data-username="{{ item.username or '' }}" aria-haspopup="dialog" aria-controls="password-viewer" aria-label="View credentials for {{ item.site }}">{% if item.password_required is not defined or item.password_required %}{% if item.auth_method == 'password_and_2fa' %}<span class="muted small">PASSWORD + 2FA</span>{% elif item.auth_method == 'password_and_google' %}<span class="muted small">PASSWORD + GOOGLE</span>{% else %}<span class="muted small">PASSWORD</span>{% endif %}<span class="masked">••••••••••••</span>{% elif item.get('backup_codes') %}<span class="muted small">BACKUP CODES · {{ item.backup_codes|length }}</span>{% else %}<span class="muted small">BACKUP FILE</span>{% endif %}<span class="password-open-hint" aria-hidden="true">View &amp; copy&nbsp; ↗</span></button>{% else %}<span class="muted small">{{ 'GOOGLE SIGN-IN' if item.auth_method == 'google_sign_in' else ('MOBILE OTP' if item.auth_method == 'mobile_otp' else 'SIGN-IN') }}</span><span class="passwordless-indicator">{{ 'Sign in with Google · no site password' if item.auth_method == 'google_sign_in' else ('Mobile number OTP · no password' if item.auth_method == 'mobile_otp' else '2FA only · no password') }}</span>{% endif %}</div>
       {% if item.custom_fields %}<details class="extra-fields"><summary>Additional fields · {{ item.custom_fields|length }}</summary><div class="extra-field-list">{% for field in item.custom_fields %}{% set is_hidden = field.hidden if field.hidden is defined else true %}<div class="extra-field"><span class="extra-field-name">{{ field.name }}</span><div class="extra-field-value"><span class="masked" data-shown="{{ '0' if is_hidden else '1' }}">{{ '••••••••' if is_hidden else field.value }}</span><button type="button" class="reveal" data-password="{{ field.value }}" onclick="const p=this.previousElementSibling; const shown=p.dataset.shown==='1'; p.textContent=shown?'••••••••':this.dataset.password; p.dataset.shown=shown?'0':'1'; this.textContent=shown?'Show':'Hide';">{{ 'Show' if is_hidden else 'Hide' }}</button><button type="button" class="copy-password" data-password="{{ field.value }}" aria-label="Copy {{ field.name }}" title="Copy value"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div></div>{% endfor %}</div></details>{% endif %}
       <div class="entry-actions"><a class="icon-button" href="{{ url_for('edit_entry', entry_id=item.id) }}" aria-label="Edit {{ item.site }}">✎</a><form method="post" action="{{ url_for('delete_entry', entry_id=item.id) }}" onsubmit="return confirm('Delete the password for {{ item.site|e }}?')"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="icon-button danger" type="submit" aria-label="Delete {{ item.site }}">×</button></form></div>
     </article>
   {% endfor %}
   </section>
 {% else %}
-  <section class="empty-state"><div class="empty-icon">⌑</div><h2>{{ 'No matches found' if query or selected_tag or selected_status or selected_website else 'Your vault is ready' }}</h2><p class="muted">{{ 'Try changing or clearing your filters.' if query or selected_tag or selected_status or selected_website else 'Add your first password to keep it safely in one place.' }}</p>{% if not query and not selected_tag and not selected_status and not selected_website %}<a class="primary" href="{{ url_for('add_entry') }}">Add your first password <span>→</span></a>{% endif %}</section>
+  <section class="empty-state"><div class="empty-icon">⌑</div><h2>{{ 'No matches found' if query or detail_filter or selected_tag or selected_status or selected_website else 'Your vault is ready' }}</h2><p class="muted">{{ 'Try changing or clearing your filters.' if query or detail_filter or selected_tag or selected_status or selected_website else 'Add your first password to keep it safely in one place.' }}</p>{% if not query and not detail_filter and not selected_tag and not selected_status and not selected_website %}<a class="primary" href="{{ url_for('add_entry') }}">Add your first password <span>→</span></a>{% endif %}</section>
 {% endif %}
 <dialog class="credential-viewer" id="password-viewer" aria-labelledby="password-viewer-title">
   <button type="button" class="credential-viewer-close" aria-label="Close password viewer">×</button>
   <div class="eyebrow">CREDENTIAL DETAILS</div>
   <h2 id="password-viewer-title"></h2>
-  <p class="muted">View or copy the login details and password.</p>
+  <p class="muted">View or copy login details, passwords, and backup codes.</p>
   <div class="credential-site-url" id="credential-site-url" hidden><span aria-hidden="true">↗</span><a id="credential-site-link" target="_blank" rel="noopener noreferrer" hidden></a><span id="credential-site-text" hidden></span></div>
   <div class="credential-tag-list" id="credential-tag-list" aria-label="Tags" hidden></div>
   <section class="credential-login-section" id="credential-login-section" hidden>
     <h3>Login credentials</h3>
     <div class="credential-login-list" id="credential-login-list"></div>
   </section>
+  <section class="credential-login-section backup-codes-section" id="credential-backup-section" hidden>
+    <h3>Backup codes</h3>
+    <div class="credential-backup-list" id="credential-backup-list"></div>
+  </section>
+  <section class="credential-login-section backup-file-section" id="credential-backup-file-section" hidden>
+    <h3>Original backup file</h3>
+    <div class="credential-backup-file-card"><span class="credential-backup-file-icon" aria-hidden="true">▤</span><div class="credential-backup-file-info"><strong id="credential-backup-file-name"></strong><span>Stored encrypted in your vault</span></div><button type="button" id="credential-backup-file-toggle" aria-expanded="false">View file</button></div>
+    <div class="credential-backup-file-preview" id="credential-backup-file-preview" hidden><pre id="credential-backup-file-text" hidden></pre><iframe id="credential-backup-file-frame" title="Backup codes file preview" loading="lazy" referrerpolicy="no-referrer" hidden></iframe></div>
+  </section>
+  <div id="credential-password-section">
   <label for="password-viewer-value">Password</label>
   <div class="credential-viewer-row">
     <input id="password-viewer-value" type="password" readonly autocomplete="off" aria-label="Password">
     <button type="button" class="credential-viewer-show" aria-pressed="false">Show</button>
     <button type="button" class="copy-password" id="password-viewer-copy" aria-label="Copy password" title="Copy password" data-password=""><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button>
+  </div>
   </div>
 </dialog>
 <script>
@@ -108,11 +120,21 @@
     const siteUrlLink = document.getElementById('credential-site-link');
     const siteUrlText = document.getElementById('credential-site-text');
     const tagList = document.getElementById('credential-tag-list');
-    if (!dialog || !title || !value || !show || !copy || !close || !loginSection || !loginList || !siteUrlRow || !siteUrlLink || !siteUrlText || !tagList) return;
+    const passwordSection = document.getElementById('credential-password-section');
+    const backupSection = document.getElementById('credential-backup-section');
+    const backupList = document.getElementById('credential-backup-list');
+    const backupFileSection = document.getElementById('credential-backup-file-section');
+    const backupFileName = document.getElementById('credential-backup-file-name');
+    const backupFileToggle = document.getElementById('credential-backup-file-toggle');
+    const backupFilePreview = document.getElementById('credential-backup-file-preview');
+    const backupFileFrame = document.getElementById('credential-backup-file-frame');
+    const backupFileText = document.getElementById('credential-backup-file-text');
+    if (!dialog || !title || !value || !show || !copy || !close || !loginSection || !loginList || !siteUrlRow || !siteUrlLink || !siteUrlText || !tagList || !passwordSection || !backupSection || !backupList || !backupFileSection || !backupFileName || !backupFileToggle || !backupFilePreview || !backupFileFrame || !backupFileText) return;
     document.querySelectorAll('.password-open-trigger').forEach(trigger => {
       trigger.addEventListener('click', () => {
         title.textContent = trigger.dataset.site || 'Password';
         value.value = trigger.dataset.password || '';
+        passwordSection.hidden = trigger.dataset.passwordRequired === 'false';
         const siteUrl = (trigger.dataset.siteUrl || '').trim();
         const safeSiteUrl = (trigger.dataset.siteHref || '').trim();
         siteUrlRow.hidden = !siteUrl;
@@ -174,6 +196,58 @@
           loginList.append(row);
         });
         loginSection.hidden = !loginList.children.length;
+        let backupCodes = [];
+        try { backupCodes = JSON.parse(trigger.dataset.backupCodes || '[]'); } catch (_) {}
+        if (!Array.isArray(backupCodes)) backupCodes = [];
+        backupList.replaceChildren();
+        backupCodes.filter(code => typeof code === 'string' && code.trim()).forEach((code, index) => {
+          const row = document.createElement('div');
+          row.className = 'credential-backup-item';
+          const codeValue = document.createElement('span');
+          codeValue.className = 'credential-backup-value';
+          codeValue.textContent = '••••••••';
+          codeValue.dataset.code = code;
+          codeValue.dataset.shown = 'false';
+          codeValue.setAttribute('aria-label', `Backup code ${index + 1}`);
+          const actions = document.createElement('div');
+          actions.className = 'credential-backup-actions';
+          const revealCode = document.createElement('button');
+          revealCode.type = 'button'; revealCode.className = 'credential-copy-login'; revealCode.textContent = 'Show';
+          revealCode.addEventListener('click', () => {
+            const revealed = codeValue.dataset.shown === 'true';
+            codeValue.textContent = revealed ? '••••••••' : code;
+            codeValue.dataset.shown = String(!revealed);
+            revealCode.textContent = revealed ? 'Show' : 'Hide';
+          });
+          const copyCode = document.createElement('button');
+          copyCode.type = 'button'; copyCode.className = 'credential-copy-login'; copyCode.textContent = 'Copy';
+          copyCode.setAttribute('aria-label', `Copy backup code ${index + 1}`);
+          copyCode.addEventListener('click', async () => {
+            try {
+              if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code);
+              else {
+                const helper = document.createElement('textarea'); helper.value = code;
+                helper.style.position = 'fixed'; helper.style.opacity = '0'; document.body.appendChild(helper); helper.select();
+                const copied = document.execCommand('copy'); helper.remove(); if (!copied) throw new Error('Copy failed');
+              }
+              copyCode.textContent = 'Copied'; setTimeout(() => { copyCode.textContent = 'Copy'; }, 1200);
+            } catch (_) { copyCode.textContent = 'Unavailable'; }
+          });
+          actions.append(revealCode, copyCode); row.append(codeValue, actions); backupList.append(row);
+        });
+        backupSection.hidden = !backupList.children.length;
+        const originalFileName = (trigger.dataset.backupFileName || '').trim();
+        const originalFileUrl = (trigger.dataset.backupFileUrl || '').trim();
+        backupFileSection.hidden = !originalFileName || !originalFileUrl;
+        backupFileName.textContent = originalFileName;
+        backupFileFrame.src = 'about:blank';
+        backupFileFrame.hidden = true;
+        backupFileText.textContent = '';
+        backupFileText.hidden = true;
+        backupFilePreview.hidden = true;
+        backupFileToggle.dataset.fileUrl = originalFileUrl;
+        backupFileToggle.textContent = 'View file';
+        backupFileToggle.setAttribute('aria-expanded', 'false');
         value.type = 'password';
         show.textContent = 'Show';
         show.setAttribute('aria-pressed', 'false');
@@ -188,6 +262,34 @@
       show.setAttribute('aria-pressed', String(!revealed));
     });
     close.addEventListener('click', () => dialog.close());
+    backupFileToggle.addEventListener('click', () => {
+      const opening = backupFilePreview.hidden;
+      const fileUrl = backupFileToggle.dataset.fileUrl || '';
+      backupFileFrame.src = 'about:blank';
+      backupFileText.textContent = '';
+      backupFileText.hidden = true;
+      backupFileFrame.hidden = true;
+      if (opening && fileUrl) {
+        const filename = (backupFileName.textContent || '').toLowerCase();
+        if (/\.(txt|csv|json)$/.test(filename)) {
+          backupFilePreview.hidden = false;
+          backupFileText.hidden = false;
+          backupFileText.textContent = 'Loading preview…';
+          fetch(fileUrl, { credentials: 'same-origin', cache: 'no-store' })
+            .then(response => { if (!response.ok) throw new Error('Preview unavailable'); return response.text(); })
+            .then(text => { if (!backupFilePreview.hidden) backupFileText.textContent = text; })
+            .catch(() => { backupFileText.textContent = 'Could not load this file preview.'; });
+        } else {
+          backupFileFrame.hidden = false;
+          backupFileFrame.src = fileUrl;
+          backupFilePreview.hidden = false;
+        }
+      } else {
+        backupFilePreview.hidden = true;
+      }
+      backupFileToggle.textContent = opening ? 'Close preview' : 'View file';
+      backupFileToggle.setAttribute('aria-expanded', String(opening));
+    });
     dialog.addEventListener('click', event => {
       if (event.target === dialog) dialog.close();
     });
@@ -195,7 +297,20 @@
       value.value = '';
       copy.dataset.password = '';
       loginList.replaceChildren();
+      backupList.replaceChildren();
       loginSection.hidden = true;
+      backupSection.hidden = true;
+      backupFileSection.hidden = true;
+      backupFileFrame.src = 'about:blank';
+      backupFileFrame.hidden = true;
+      backupFileText.textContent = '';
+      backupFileText.hidden = true;
+      backupFilePreview.hidden = true;
+      backupFileToggle.dataset.fileUrl = '';
+      backupFileToggle.textContent = 'View file';
+      backupFileToggle.setAttribute('aria-expanded', 'false');
+      backupFileName.textContent = '';
+      passwordSection.hidden = false;
       value.type = 'password';
       show.textContent = 'Show';
       show.setAttribute('aria-pressed', 'false');

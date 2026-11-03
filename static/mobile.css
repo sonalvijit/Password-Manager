@@ -75,6 +75,7 @@
   }
   .search-dialog .search { display:flex; flex-wrap:wrap; gap:7px; height:auto; padding:9px; }
   .search-dialog .search-input-wrap { flex:1 0 100%; min-height:38px; }
+  .search-dialog .search-detail-filter { flex:1 0 100%; }
   .search-dialog .search .filter-picker { flex:1 1 calc(50% - 5px); min-width:0; }
   .search-dialog .search .filter-trigger { width:100%; min-width:0; max-width:none; padding:0 9px; font-size:11px; }
   .search-dialog .search > button[type="submit"] { flex:1 0 100%; min-height:40px; }

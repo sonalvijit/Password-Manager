@@ -16,7 +16,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from cryptography.fernet import Fernet, InvalidToken
-from flask import Flask, Response, abort, flash, redirect, render_template, request, session, url_for
+from flask import Flask, Response, abort, flash, redirect, render_template, request, send_file, session, url_for
+from werkzeug.utils import secure_filename
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -24,6 +25,16 @@ DB_PATH = Path(os.environ.get("PASSWORD_MANAGER_DB", BASE_DIR / "passwords.sqlit
 PBKDF2_ITERATIONS = 600_000
 UNLOCKED_VAULTS = {}
 UNLOCK_LOCK = threading.Lock()
+BACKUP_FILE_TYPES = {
+    ".txt": "text/plain; charset=utf-8",
+    ".csv": "text/csv; charset=utf-8",
+    ".json": "application/json",
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+}
+MAX_BACKUP_FILE_SIZE = 5 * 1024 * 1024
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
@@ -201,6 +212,10 @@ def site_favicon_url(value, site_name=""):
         "bsky.app": "bluesky.svg",
         "bsky.social": "bluesky.svg",
         "ea.com": "ea.svg",
+        "chatgpt.com":"chat-gpt.png",
+        "gemini.google.com":"gemini-google.png",
+        "grok.com":"grok.png",
+        "reddit.com":"reddit.png",
         "electronicarts.com": "ea.svg",
         "digilocker.gov.in": "digilocker.svg",
         "digitallocker.gov.in": "digilocker.svg",
@@ -231,6 +246,27 @@ def site_favicon_url(value, site_name=""):
         "jio.com": "jio.png",
         "nhentai.net": "nhentai.png",
         "donotaku.com": "donotaku.svg",
+        "apisec.ai": "apisec.jpg",
+        "clashofclans.com": "clash-of-clans.png",
+        "clashroyale.com": "clash-royale.png",
+        "notion.so": "notion.png",
+        "notion.com": "notion.png",
+        "x.com":"x.com.png",
+        "dailymotion.com":"dailymotion.png",
+        "in.pinterest.com":"Pinterest.svg",
+        "canva.in":"canva.svg",
+        "webcomicsapp.com":"webcomics.png",
+        "store.epicgames.com":"epic-games.svg",
+        "app.grammarly.com":"grammarly.svg",
+        "imdb.com":"imdb.svg",
+        "omegascans.org":"omegascans-manga-comics-icon.avif",
+        "mangadex.org":"mangadex.svg",
+        "geeksforgeeks.org":"GeeksforGeeks.svg",
+        "medium.com":"medium-logo-icon.svg",
+        "mgeko.cc":"mgeko.cc.png",
+        "expo.dev":"expo.webp",
+        "kakamanga.com":"mangakakalot.png",
+        "mangaupdates.com":"mangaupdates.com.png"
     }
     for domain, filename in local_favicons.items():
         if hostname_value == domain or hostname_value.endswith(f".{domain}"):
@@ -264,6 +300,50 @@ def import_text(value):
     if isinstance(value, (dict, list)):
         return json.dumps(value, ensure_ascii=False)
     return str(value)
+
+
+def normalize_backup_codes(value):
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+            if isinstance(parsed, list):
+                value = parsed
+        except ValueError:
+            pass
+    if isinstance(value, str):
+        values = value.splitlines()
+    elif isinstance(value, list):
+        values = value
+    else:
+        values = []
+    return list(dict.fromkeys(import_text(code).strip() for code in values if import_text(code).strip()))
+
+
+def normalize_backup_file(value):
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return None
+    if not isinstance(value, dict):
+        return None
+    filename = import_text(value.get("filename", "")).strip()
+    extension = Path(filename).suffix.casefold()
+    encoded = import_text(value.get("data", ""))
+    if not filename or extension not in BACKUP_FILE_TYPES or not encoded:
+        return None
+    try:
+        content = base64.b64decode(encoded, validate=True)
+    except (ValueError, TypeError):
+        return None
+    if not content or len(content) > MAX_BACKUP_FILE_SIZE:
+        return None
+    return {
+        "filename": filename,
+        "content_type": BACKUP_FILE_TYPES[extension],
+        "data": base64.b64encode(content).decode("ascii"),
+        "size": len(content),
+    }
 
 
 def flatten_import_fields(value, prefix=""):
@@ -375,12 +455,17 @@ def normalize_import_record(record):
     elif isinstance(raw_custom, dict):
         custom_fields.extend(flatten_import_fields(raw_custom))
 
+    backup_codes = normalize_backup_codes(first("backup_codes", "recovery_codes", "backup_code", "recovery_code"))
+    backup_file = normalize_backup_file(first("backup_file", "backup_attachment"))
+
     known = {
         "website", "website_name", "site", "title", "platform", "pltform", "service", "name",
         "website_url", "site_url", "url", "uri", "login_ids", "identifiers", "username", "user", "login",
         "email", "phone", "mobile", "id", "account_id", "login_id", "password", "pwd", "pass",
         "password_required", "requires_password", "auth_method", "authentication_method", "sign_in_method",
         "tags", "tag", "notes", "note", "custom_fields", "additional_fields", "verified", "verification_status",
+        "backup_codes", "recovery_codes", "backup_code", "recovery_code",
+        "backup_file", "backup_attachment",
         "created_at", "updated_at",
     }
     for key, value in record.items():
@@ -401,6 +486,8 @@ def normalize_import_record(record):
         "tags": tags,
         "notes": import_text(first("notes", "note")),
         "custom_fields": custom_fields,
+        "backup_codes": backup_codes,
+        "backup_file": backup_file,
         "verified": is_verified,
     }
 
@@ -430,6 +517,16 @@ def index():
         return redirect(url_for("login"))
 
     query = request.args.get("q", "").strip().casefold()
+    detail_filter = request.args.get("filter", "").strip()
+    detail_filters = []
+    for clause in detail_filter.split(","):
+        if ":" not in clause:
+            continue
+        field_name, field_value = clause.split(":", 1)
+        field_name = field_name.strip().casefold()
+        field_value = field_value.strip().casefold()
+        if field_name and field_value:
+            detail_filters.append((field_name, field_value))
     selected_tag = request.args.get("tag", "").strip().casefold()
     selected_status = request.args.get("status", "").strip().casefold()
     selected_website = request.args.get("website", "").strip().casefold()
@@ -495,6 +592,20 @@ def index():
                     if isinstance(value, str)
                 )
         query_matches = not query or any(query in field for field in searchable)
+        detail_matches = all(
+            any(
+                isinstance(tag, str) and tag.casefold() == filter_value
+                for tag in item_tags
+            ) if filter_name == "tag" else any(
+                isinstance(identifier, dict)
+                and isinstance(identifier.get("type", ""), str)
+                and isinstance(identifier.get("value", ""), str)
+                and identifier["type"].casefold() == filter_name
+                and filter_value in identifier["value"].casefold()
+                for identifier in item.get("login_ids", [])
+            )
+            for filter_name, filter_value in detail_filters
+        )
         tag_matches = not selected_tag or any(
             isinstance(tag, str) and tag.casefold() == selected_tag for tag in item_tags
         )
@@ -507,7 +618,7 @@ def index():
         website_matches = not selected_website or (
             selected_website == "with_url" and has_website_url
         ) or (selected_website == "without_url" and not has_website_url)
-        if query_matches and tag_matches and status_matches and website_matches:
+        if query_matches and detail_matches and tag_matches and status_matches and website_matches:
             entries.append({
                 "id": row["id"], **item,
                 "verified": item.get("verified") is True,
@@ -522,6 +633,7 @@ def index():
         verified_count=verified_count,
         unverified_count=max(0, len(rows) - verified_count),
         query=request.args.get("q", ""),
+        detail_filter=detail_filter,
         tags=sorted(all_tags, key=str.casefold),
         selected_tag=request.args.get("tag", ""),
         selected_status=selected_status,
@@ -598,7 +710,7 @@ def logout():
     return redirect(url_for("login"))
 
 
-def save_entry(fernet, values, entry_id=None):
+def save_entry(fernet, values, entry_id=None, uploads=None):
     import json
     payload = {key: values.get(key, "").strip() for key in ("site", "site_url", "username", "notes")}
     payload["auth_method"] = values.get("auth_method", "password_only")
@@ -613,6 +725,37 @@ def save_entry(fernet, values, entry_id=None):
         tag.strip() for tag in values.get("tags", "").split(",") if tag.strip()
     ))
     payload["custom_fields"] = get_form_custom_fields(values)
+    payload["backup_codes"] = normalize_backup_codes(values.get("backup_codes", ""))
+    previous_backup_file = None
+    if entry_id is not None:
+        with connect_db() as conn:
+            existing_row = conn.execute("SELECT encrypted_data FROM entries WHERE id = ?", (entry_id,)).fetchone()
+        if not existing_row:
+            abort(404)
+        try:
+            existing_entry = json.loads(fernet.decrypt(existing_row["encrypted_data"]).decode("utf-8"))
+        except (InvalidToken, ValueError, UnicodeDecodeError):
+            abort(500, "Could not decrypt this vault entry.")
+        previous_backup_file = normalize_backup_file(existing_entry.get("backup_file"))
+    uploaded_file = (uploads or {}).get("backup_file")
+    if uploaded_file and uploaded_file.filename:
+        filename = uploaded_file.filename.strip()
+        extension = Path(filename).suffix.casefold()
+        if extension not in BACKUP_FILE_TYPES:
+            return False
+        content = uploaded_file.read(MAX_BACKUP_FILE_SIZE + 1)
+        if not content or len(content) > MAX_BACKUP_FILE_SIZE:
+            return False
+        payload["backup_file"] = {
+            "filename": filename,
+            "content_type": BACKUP_FILE_TYPES[extension],
+            "data": base64.b64encode(content).decode("ascii"),
+            "size": len(content),
+        }
+    elif values.get("remove_backup_file") == "1":
+        payload["backup_file"] = None
+    else:
+        payload["backup_file"] = previous_backup_file
     if not payload["site"] or (payload["password_required"] and not payload["password"].strip()):
         return False
     encrypted = fernet.encrypt(json.dumps(payload, ensure_ascii=False).encode("utf-8"))
@@ -635,10 +778,10 @@ def add_entry():
     if not fernet:
         return redirect(url_for("login"))
     if request.method == "POST":
-        if save_entry(fernet, request.form):
+        if save_entry(fernet, request.form, uploads=request.files):
             flash("Vault entry saved.", "success")
             return redirect(url_for("index"))
-        flash("Website name and a password (when required) are needed.", "error")
+        flash("Check the required fields and attach a supported backup file (TXT, CSV, JSON, PDF, PNG, or JPG up to 5 MB).", "error")
         entry = dict(request.form)
         entry["custom_fields"] = get_form_custom_fields(request.form)
         entry["tags"] = request.form.get("tags", "").split(",")
@@ -672,15 +815,17 @@ def edit_entry(entry_id):
         entry["login_ids"] = [{"type": "Login ID", "value": entry["username"]}]
     elif not entry.get("login_ids"):
         entry["login_ids"] = []
+    saved_backup_file = entry.get("backup_file")
     if request.method == "POST":
-        if save_entry(fernet, request.form, entry_id):
+        if save_entry(fernet, request.form, entry_id, request.files):
             flash("Vault entry updated.", "success")
             return redirect(url_for("index"))
-        flash("Website name and a password (when required) are needed.", "error")
+        flash("Check the required fields and attach a supported backup file (TXT, CSV, JSON, PDF, PNG, or JPG up to 5 MB).", "error")
         entry = dict(request.form)
         entry["custom_fields"] = get_form_custom_fields(request.form)
         entry["tags"] = request.form.get("tags", "").split(",")
         entry["login_ids"] = get_form_login_ids(request.form)
+        entry["backup_file"] = saved_backup_file
     return render_template(
         "entry_form.html", entry=entry, heading="Update password", is_edit=True,
         existing_tags=get_existing_tags(fernet),
@@ -722,6 +867,8 @@ def decrypted_export_rows(fernet):
             "tags": item.get("tags", []),
             "notes": item.get("notes", ""),
             "custom_fields": item.get("custom_fields", []),
+            "backup_codes": item.get("backup_codes", []),
+            "backup_file": normalize_backup_file(item.get("backup_file")),
             "verification_status": "verified" if item.get("verified") is True else "unverified",
             "created_at": row["created_at"],
             "updated_at": row["updated_at"],
@@ -749,19 +896,49 @@ def export_csv():
     entries = decrypted_export_rows(fernet)
     columns = [
         "website", "website_url", "login_ids", "username", "password", "password_required", "auth_method", "tags",
-        "notes", "custom_fields", "verification_status", "created_at", "updated_at",
+        "notes", "custom_fields", "backup_codes", "backup_file", "verification_status", "created_at", "updated_at",
     ]
     buffer = io.StringIO(newline="")
     writer = csv.DictWriter(buffer, fieldnames=columns, lineterminator="\r\n")
     writer.writeheader()
     for entry in entries:
         row = dict(entry)
-        for column in ("login_ids", "tags", "custom_fields"):
+        for column in ("login_ids", "tags", "custom_fields", "backup_codes", "backup_file"):
             row[column] = json.dumps(row[column], ensure_ascii=False)
         writer.writerow(row)
     response = Response(buffer.getvalue(), content_type="text/csv; charset=utf-8")
     response.headers["Content-Disposition"] = 'attachment; filename="keybox-passwords.csv"'
     response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.get("/entry/<int:entry_id>/backup-file")
+def view_backup_file(entry_id):
+    fernet = require_vault()
+    if not fernet:
+        return redirect(url_for("login"))
+    with connect_db() as conn:
+        row = conn.execute("SELECT encrypted_data FROM entries WHERE id = ?", (entry_id,)).fetchone()
+    if not row:
+        abort(404)
+    try:
+        item = json.loads(fernet.decrypt(row["encrypted_data"]).decode("utf-8"))
+    except (InvalidToken, ValueError, UnicodeDecodeError):
+        abort(500, "Could not decrypt this vault entry.")
+    attachment = normalize_backup_file(item.get("backup_file"))
+    if not attachment:
+        abort(404)
+    content = base64.b64decode(attachment["data"], validate=True)
+    safe_name = secure_filename(attachment["filename"]) or "backup-codes"
+    response = send_file(
+        io.BytesIO(content),
+        mimetype=attachment["content_type"],
+        as_attachment=False,
+        download_name=safe_name,
+        max_age=0,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
     return response
 
 
@@ -807,4 +984,4 @@ if __name__ == "__main__":
     threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     print(f"Local access: {url}")
     print(f"LAN access: http://<this-computer's IPv4 address>:{port}")
-    app.run(host="0.0.0.0", port=port, debug=False, use_reloader=False)
+    app.run(host="0.0.0.0", port=port, debug=True, use_reloader=False)

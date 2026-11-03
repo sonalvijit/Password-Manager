@@ -4,7 +4,7 @@
 <div class="form-back-row"><a class="back-link" href="{{ url_for('index') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7"/></svg><span>Back to vault</span></a></div>
 <section class="form-card">
   <div class="eyebrow">VAULT ENTRY</div><h1>{{ heading }}</h1>
-  <form method="post" class="stack">
+  <form method="post" class="stack" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <label>Website or app name
       <div class="suggestion-autocomplete" data-source="sites"><input id="site-input" name="site" placeholder="e.g. example.com" value="{{ entry.site if entry else '' }}" required autofocus autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="site-suggestions"><div id="site-suggestions" class="suggestions-menu" role="listbox" hidden></div></div>
@@ -74,6 +74,18 @@
         </div>
       </div>
     {% endif %}
+    <section class="backup-codes-editor">
+      <div><h2>Backup codes</h2><p class="muted">Paste codes below, or attach the original file they came in.</p></div>
+      <label>Codes <span class="optional">Optional · one code per line</span>
+        <textarea name="backup_codes" rows="4" autocomplete="off" spellcheck="false" placeholder="Enter recovery or backup codes, one per line">{% if entry and entry.get('backup_codes') %}{{ entry.backup_codes|join('\n') if entry.backup_codes is iterable and entry.backup_codes is not string else entry.backup_codes }}{% endif %}</textarea>
+      </label>
+      <label class="backup-file-picker">Original backup file <span class="optional">TXT, CSV, JSON, PDF, PNG, JPG · up to 5 MB</span>
+        <input type="file" name="backup_file" accept=".txt,.csv,.json,.pdf,.png,.jpg,.jpeg,text/plain,text/csv,application/json,application/pdf,image/png,image/jpeg">
+      </label>
+      {% if entry and entry.get('backup_file') %}
+        <div class="backup-file-current"><span class="backup-file-current-icon" aria-hidden="true">▤</span><span><strong>{{ entry.backup_file.filename }}</strong><small>Saved with this encrypted vault entry</small></span><label class="backup-file-remove"><input type="checkbox" name="remove_backup_file" value="1"><span>Remove file</span></label></div>
+      {% endif %}
+    </section>
     <label>Tags <span class="optional">Optional · comma separated</span>
       <div class="suggestion-autocomplete" data-source="tags">
         <input id="tags-input" name="tags" placeholder="e.g. work, banking, social" autocomplete="off" aria-autocomplete="list" role="combobox" aria-expanded="false" aria-controls="tag-suggestions" value="{% if entry and entry.tags %}{{ entry.tags if entry.tags is string else entry.tags|join(', ') }}{% endif %}">
