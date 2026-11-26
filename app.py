@@ -274,7 +274,8 @@ def site_favicon_url(value, site_name=""):
         "roliascan.com":"roliascans.com.png",
         "headphonezone.in":"headphonezone.in.png",
         "nexon.com":"nexon.ico",
-        "cosmoslayers.in":"cosmoslayers.in.png"
+        "cosmoslayers.in":"cosmoslayers.in.png",
+        "upsconline.nic.in":"gov_symbol.png",
     }
     for domain, filename in local_favicons.items():
         if hostname_value == domain or hostname_value.endswith(f".{domain}"):
