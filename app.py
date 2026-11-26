@@ -276,6 +276,7 @@ def site_favicon_url(value, site_name=""):
         "nexon.com":"nexon.ico",
         "cosmoslayers.in":"cosmoslayers.in.png",
         "upsconline.nic.in":"gov_symbol.png",
+        "upsconline.gov.in":"gov_symbol.png"
     }
     for domain, filename in local_favicons.items():
         if hostname_value == domain or hostname_value.endswith(f".{domain}"):
