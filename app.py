@@ -266,7 +266,15 @@ def site_favicon_url(value, site_name=""):
         "mgeko.cc":"mgeko.cc.png",
         "expo.dev":"expo.webp",
         "kakamanga.com":"mangakakalot.png",
-        "mangaupdates.com":"mangaupdates.com.png"
+        "mangaupdates.com":"mangaupdates.com.png",
+        "jcx26.cbtexam.in":"Jharkhand_Government.png",
+        "bose.com":"bose.svg",
+        "account.jetbrains.com":"account.jetbrains.com.jpg",
+        "my.qt.io":"qt.ico",
+        "roliascan.com":"roliascans.com.png",
+        "headphonezone.in":"headphonezone.in.png",
+        "nexon.com":"nexon.ico",
+        "cosmoslayers.in":"cosmoslayers.in.png"
     }
     for domain, filename in local_favicons.items():
         if hostname_value == domain or hostname_value.endswith(f".{domain}"):
@@ -978,7 +986,7 @@ def import_vault():
 init_db()
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", "54327"))
+    port = int(os.environ.get("PORT", "54326"))
     url = f"http://127.0.0.1:{port}"
     # Give Flask's development server a moment to bind before opening the page.
     threading.Timer(0.8, lambda: webbrowser.open(url)).start()
