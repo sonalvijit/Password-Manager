@@ -2,7 +2,7 @@
 {% block title %}My vault{% endblock %}
 {% block content %}
 <section class="page-heading">
-  <div><div class="eyebrow">YOUR PRIVATE SPACE</div><h1>My vault</h1><p class="muted">{{ total_count }} saved {{ 'entry' if total_count == 1 else 'entries' }}{% if query or detail_filter or selected_tag or selected_status or selected_website %} · {{ entries|length }} shown{% endif %}</p>{% if query %}<div class="search-query-indicator" title="Search keyword: {{ query }}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><span>Searched for <strong>{{ query }}</strong></span></div>{% endif %}{% if detail_filter %}<div class="search-query-indicator" title="Detail filters: {{ detail_filter }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"/></svg><span>Filtered by <strong>{{ detail_filter }}</strong></span></div>{% endif %}<div class="verification-counts"><a class="verified-count" href="{{ url_for('index', q=query, filter=detail_filter, tag=selected_tag, website=selected_website, status='verified') }}" aria-label="Show verified accounts"><span class="count-icon">✓</span>{{ verified_count }} verified {{ 'account' if verified_count == 1 else 'accounts' }}</a><a class="unverified-count" href="{{ url_for('index', q=query, filter=detail_filter, tag=selected_tag, website=selected_website, status='unverified') }}" aria-label="Show unverified accounts"><span class="count-icon">×</span>{{ unverified_count }} unverified {{ 'account' if unverified_count == 1 else 'accounts' }}</a></div></div>
+  <div><div class="eyebrow">YOUR PRIVATE SPACE</div><h1>My vault</h1><p class="muted">{{ total_count }} saved {{ 'entry' if total_count == 1 else 'entries' }}{% if query or detail_filter or selected_tag or selected_status or selected_website %} · {{ entries|length }} shown{% endif %}</p>{% if query %}<div class="search-query-indicator" title="Search keyword: {{ query }}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><span>Searched for <strong>{{ query }}</strong></span></div>{% endif %}{% if detail_filter %}<div class="search-query-indicator" title="Detail filters: {{ detail_filter }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"/></svg><span>Filtered by <strong>{{ detail_filter }}</strong></span></div>{% endif %}<div class="verification-counts"><a class="verified-count" href="{{ url_for('index', q=query, filter=detail_filter, tag=selected_tag, website=selected_website, status='verified') }}" aria-label="Show verified accounts"><span class="count-icon"><img class="verified-seal" src="{{ url_for('static', filename='site-icons/verified-seal.svg') }}" alt="" aria-hidden="true"></span>{{ verified_count }} verified {{ 'account' if verified_count == 1 else 'accounts' }}</a><a class="unverified-count" href="{{ url_for('index', q=query, filter=detail_filter, tag=selected_tag, website=selected_website, status='unverified') }}" aria-label="Show unverified accounts"><span class="count-icon"><img class="unverified-seal" src="{{ url_for('static', filename='site-icons/unverified-seal.svg') }}" alt="" aria-hidden="true"></span>{{ unverified_count }} unverified {{ 'account' if unverified_count == 1 else 'accounts' }}</a></div></div>
   <div class="page-actions"><button class="secondary open-search-dialog" id="open-search-dialog" type="button" aria-haspopup="dialog" aria-controls="search-dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><span>Search</span><kbd>Ctrl + S</kbd></button><details class="import-menu"><summary class="secondary import-button">↑ Import</summary><form method="post" action="{{ url_for('import_vault') }}" enctype="multipart/form-data" class="import-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>JSON or CSV file<span class="import-file-wrap"><input type="file" name="file" accept=".json,.csv,application/json,text/csv" required><button class="remove-import-file" type="button" aria-label="Remove selected file" title="Remove selected file" hidden>×</button></span></label><button class="primary" type="submit">Import entries</button></form></details><div class="export-actions"><a class="secondary export-button" href="{{ url_for('export_json') }}">↓ JSON</a><a class="secondary export-button" href="{{ url_for('export_csv') }}">↓ CSV</a></div><a class="primary add-button" href="{{ url_for('add_entry') }}"><span class="plus">＋</span> Add password</a></div>
 </section>
 <dialog class="search-dialog" id="search-dialog" aria-labelledby="search-dialog-title">
@@ -67,9 +67,9 @@
   {% for item in entries %}
     <article class="entry-card">
       <div class="site-icon"><span class="site-initial">{{ item.site[:1]|upper }}</span>{% if item.site_icon_url %}<img class="site-logo{% if item.site_icon_url.endswith('stonescape.png') %} site-logo-stonescape{% endif %}" src="{{ item.site_icon_url }}" alt="" aria-hidden="true" loading="lazy" referrerpolicy="no-referrer" onload="this.previousElementSibling.hidden=true" onerror="this.remove()">{% endif %}</div>
-      <div class="entry-main"><div class="site-title-line"><h2>{{ item.site }}</h2>{% if item.site_href %}<a class="site-url-chip" href="{{ item.site_href }}" target="_blank" rel="noopener noreferrer" title="{{ item.site_url }}">↗ {{ item.site_url }}</a>{% elif item.site_url %}<span class="site-url-chip">{{ item.site_url }}</span>{% endif %}<a class="verification-badge {{ 'verified' if item.verified else 'unverified' }}" href="{{ url_for('index', q=query, filter=detail_filter, tag=selected_tag, website=selected_website, status='verified' if item.verified else 'unverified') }}" aria-label="Show {{ 'verified' if item.verified else 'unverified' }} accounts"><span class="verification-mark">{{ '✓' if item.verified else '×' }}</span>{{ 'Verified' if item.verified else 'Unverified' }}</a></div>{% if item.login_ids %}<div class="login-id-list">{% for identifier in item.login_ids %}<span class="login-id-chip"><span class="login-id-type">{{ identifier.type or 'Login ID' }}</span><span class="login-id-value">{{ identifier.value }}</span><button type="button" class="copy-identifier" data-password="{{ identifier.value }}" aria-label="Copy {{ identifier.type or 'Login ID' }}" title="Copy login ID"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></span>{% endfor %}</div>{% elif item.username %}<div class="entry-username">{{ item.username }}<button type="button" class="copy-identifier" data-password="{{ item.username }}" aria-label="Copy username" title="Copy username"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div>{% else %}<div class="entry-username">No login ID</div>{% endif %}{% if item.tags %}<div class="tag-list">{% for tag in item.tags %}<a class="tag" href="{{ url_for('index', q=query, filter=detail_filter, tag=tag, status=selected_status, website=selected_website) }}">{{ tag }}</a>{% endfor %}</div>{% endif %}{% if item.notes %}<p class="entry-notes">{{ item.notes }}</p>{% endif %}</div>
+      <div class="entry-main"><div class="site-title-line"><h2>{{ item.site }}</h2>{% if item.site_href %}<a class="site-url-chip" href="{{ item.site_href }}" target="_blank" rel="noopener noreferrer" title="{{ item.site_url }}">↗ {{ item.site_url }}</a>{% elif item.site_url %}<span class="site-url-chip">{{ item.site_url }}</span>{% endif %}<a class="verification-badge {{ 'verified' if item.verified else 'unverified' }}" href="{{ url_for('index', q=query, filter=detail_filter, tag=selected_tag, website=selected_website, status='verified' if item.verified else 'unverified') }}" aria-label="Show {{ 'verified' if item.verified else 'unverified' }} accounts"><span class="verification-mark">{% if item.verified %}<img class="verified-seal" src="{{ url_for('static', filename='site-icons/verified-seal.svg') }}" alt="" aria-hidden="true">{% else %}<img class="unverified-seal" src="{{ url_for('static', filename='site-icons/unverified-seal.svg') }}" alt="" aria-hidden="true">{% endif %}</span>{{ 'Verified' if item.verified else 'Unverified' }}</a></div>{% if item.login_ids %}<div class="login-id-list">{% for identifier in item.login_ids %}<span class="login-id-chip"><span class="login-id-type">{{ identifier.type or 'Login ID' }}</span><span class="login-id-value">{{ identifier.value }}</span><button type="button" class="copy-identifier" data-password="{{ identifier.value }}" aria-label="Copy {{ identifier.type or 'Login ID' }}" title="Copy login ID"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></span>{% endfor %}</div>{% elif item.username %}<div class="entry-username">{{ item.username }}<button type="button" class="copy-identifier" data-password="{{ item.username }}" aria-label="Copy username" title="Copy username"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div>{% else %}<div class="entry-username">No login ID</div>{% endif %}{% if item.tags %}<div class="tag-list">{% for tag in item.tags %}<a class="tag" href="{{ url_for('index', q=query, filter=detail_filter, tag=tag, status=selected_status, website=selected_website) }}">{{ tag }}</a>{% endfor %}</div>{% endif %}{% if item.notes %}<p class="entry-notes">{{ item.notes }}</p>{% endif %}</div>
       <div class="entry-password">{% if item.password_required is not defined or item.password_required or item.get('backup_codes') or item.get('backup_file') %}<button type="button" class="password-open-trigger" data-password="{{ item.password or '' }}" data-password-required="{{ 'true' if item.password_required is not defined or item.password_required else 'false' }}" data-backup-codes="{{ item.get('backup_codes', [])|tojson|forceescape }}" data-backup-file-url="{{ url_for('view_backup_file', entry_id=item.id) if item.get('backup_file') else '' }}" data-backup-file-name="{{ (item.get('backup_file') or {}).get('filename', '') }}" data-site="{{ item.site }}" data-site-url="{{ item.site_url }}" data-site-href="{{ item.site_href }}" data-tags="{{ item.tags|tojson|forceescape }}" data-login-ids="{{ item.get('login_ids', [])|tojson|forceescape }}" data-username="{{ item.username or '' }}" aria-haspopup="dialog" aria-controls="password-viewer" aria-label="View credentials for {{ item.site }}">{% if item.password_required is not defined or item.password_required %}{% if item.auth_method == 'password_and_2fa' %}<span class="muted small">PASSWORD + 2FA</span>{% elif item.auth_method == 'password_and_google' %}<span class="muted small">PASSWORD + GOOGLE</span>{% else %}<span class="muted small">PASSWORD</span>{% endif %}<span class="masked">••••••••••••</span>{% elif item.get('backup_codes') %}<span class="muted small">BACKUP CODES · {{ item.backup_codes|length }}</span>{% else %}<span class="muted small">BACKUP FILE</span>{% endif %}<span class="password-open-hint" aria-hidden="true">View &amp; copy&nbsp; ↗</span></button>{% else %}<span class="muted small">{{ 'GOOGLE SIGN-IN' if item.auth_method == 'google_sign_in' else ('MOBILE OTP' if item.auth_method == 'mobile_otp' else 'SIGN-IN') }}</span><span class="passwordless-indicator">{{ 'Sign in with Google · no site password' if item.auth_method == 'google_sign_in' else ('Mobile number OTP · no password' if item.auth_method == 'mobile_otp' else '2FA only · no password') }}</span>{% endif %}</div>
-      {% if item.custom_fields %}<details class="extra-fields"><summary>Additional fields · {{ item.custom_fields|length }}</summary><div class="extra-field-list">{% for field in item.custom_fields %}{% set is_hidden = field.hidden if field.hidden is defined else true %}<div class="extra-field"><span class="extra-field-name">{{ field.name }}</span><div class="extra-field-value"><span class="masked" data-shown="{{ '0' if is_hidden else '1' }}">{{ '••••••••' if is_hidden else field.value }}</span><button type="button" class="reveal" data-password="{{ field.value }}" onclick="const p=this.previousElementSibling; const shown=p.dataset.shown==='1'; p.textContent=shown?'••••••••':this.dataset.password; p.dataset.shown=shown?'0':'1'; this.textContent=shown?'Show':'Hide';">{{ 'Show' if is_hidden else 'Hide' }}</button><button type="button" class="copy-password" data-password="{{ field.value }}" aria-label="Copy {{ field.name }}" title="Copy value"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div></div>{% endfor %}</div></details>{% endif %}
+      {% if item.custom_fields %}<details class="extra-fields"><summary>Additional fields · {{ item.custom_fields|length }}</summary><div class="extra-field-list">{% for field in item.custom_fields %}{% set is_hidden = field.hidden if field.hidden is defined else true %}{% set field_value = field.value|string %}{% set field_url = field_value if field_value[:8]|lower == 'https://' or field_value[:7]|lower == 'http://' else '' %}<div class="extra-field"><div class="extra-field-heading"><span class="extra-field-name">{{ field.name }}</span>{% if field_url %}<span class="extra-field-type">LINK</span>{% endif %}</div><div class="extra-field-value{% if field_url %} has-link{% endif %}"><span class="masked" data-shown="{{ '0' if is_hidden else '1' }}" data-value="{{ field_value }}">{{ '••••••••' if is_hidden else field_value }}</span>{% if field_url %}<a class="extra-field-open-link" href="{{ field_url }}" target="_blank" rel="noopener noreferrer" {% if is_hidden %}hidden{% endif %}>Open link ↗</a>{% endif %}<div class="extra-field-actions"><button type="button" class="reveal" data-password="{{ field_value }}" onclick="const row=this.closest('.extra-field');const value=row.querySelector('.masked');const shown=value.dataset.shown==='1';value.textContent=shown?'••••••••':value.dataset.value;value.dataset.shown=shown?'0':'1';this.textContent=shown?'Show':'Hide';const link=row.querySelector('.extra-field-open-link');if(link)link.hidden=shown;">{{ 'Show' if is_hidden else 'Hide' }}</button><button type="button" class="copy-password" data-password="{{ field_value }}" aria-label="Copy {{ field.name }}" title="Copy value"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div></div></div>{% endfor %}</div></details>{% endif %}
       <div class="entry-actions"><a class="icon-button" href="{{ url_for('edit_entry', entry_id=item.id) }}" aria-label="Edit {{ item.site }}">✎</a><form method="post" action="{{ url_for('delete_entry', entry_id=item.id) }}" onsubmit="return confirm('Delete the password for {{ item.site|e }}?')"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="icon-button danger" type="submit" aria-label="Delete {{ item.site }}">×</button></form></div>
     </article>
   {% endfor %}
@@ -403,19 +403,28 @@
     const menu = document.getElementById('search-suggestions');
     if (!input || !menu) return;
     const suggestions = {{ search_suggestions|tojson }};
+    const tagSuggestions = {{ tags|tojson }};
     let matches = [];
     let activeIndex = -1;
+    let activeToken = null;
+    const tokenPattern = /(^|,\s*)(tag|email id|email|username|user id|login id|phone number|mobile number|mobile no|id):\s*([^,]*)$/i;
     const close = () => {
       menu.hidden = true;
       menu.classList.remove('is-open');
       input.setAttribute('aria-expanded', 'false');
       input.removeAttribute('aria-activedescendant');
       activeIndex = -1;
+      activeToken = null;
     };
     const selectSuggestion = suggestion => {
-      input.value = suggestion.value;
+      if (activeToken) {
+        const { start, leading, field, cursor, raw } = activeToken;
+        const replacement = `${field}: "${suggestion.value}"`;
+        input.value = raw.slice(0, start) + leading + replacement + raw.slice(cursor);
+      } else input.value = suggestion.value;
       close();
       input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
     };
     const setActive = index => {
       activeIndex = index;
@@ -430,14 +439,45 @@
       }
     };
     const update = () => {
-      const query = input.value.trim().toLocaleLowerCase();
-      if (!query) { close(); return; }
-      matches = suggestions
-        .filter(item => item.value.toLocaleLowerCase().includes(query))
-        .sort((a, b) => Number(!a.value.toLocaleLowerCase().startsWith(query)) - Number(!b.value.toLocaleLowerCase().startsWith(query)) || a.value.length - b.value.length)
-        .slice(0, 8);
-      if (!matches.length) { close(); return; }
+      const raw = input.value;
+      const cursor = input.selectionStart ?? raw.length;
+      const before = raw.slice(0, cursor);
+      const tokenMatch = before.match(tokenPattern);
+      activeToken = null;
+      let query = raw.trim().toLocaleLowerCase();
+      if (tokenMatch) {
+        const field = tokenMatch[2].trim();
+        const fieldLower = field.toLocaleLowerCase();
+        const start = before.length - tokenMatch[0].length;
+        const leading = tokenMatch[1] || '';
+        const fragment = tokenMatch[3].trim().toLocaleLowerCase();
+        const tagMode = fieldLower === 'tag';
+        activeToken = { start, leading, field, cursor, raw };
+        const tokenSuggestions = tagMode ? tagSuggestions.map(value => ({ value, kind: 'Tag' })) : suggestions.filter(item => item.kind.toLocaleLowerCase() === fieldLower);
+        matches = tokenSuggestions.filter(item => !fragment || item.value.toLocaleLowerCase().includes(fragment));
+        matches = matches.sort((a, b) => Number(!a.value.toLocaleLowerCase().startsWith(fragment)) - Number(!b.value.toLocaleLowerCase().startsWith(fragment)) || a.value.length - b.value.length).slice(0, 8);
+        query = `${field}: ${tokenMatch[3].trim()}`;
+      } else {
+        if (!query) { close(); return; }
+        matches = suggestions
+          .filter(item => item.value.toLocaleLowerCase().includes(query))
+          .sort((a, b) => Number(!a.value.toLocaleLowerCase().startsWith(query)) - Number(!b.value.toLocaleLowerCase().startsWith(query)) || a.value.length - b.value.length)
+          .slice(0, 8);
+      }
+      if (!matches.length && !activeToken) { close(); return; }
       menu.replaceChildren();
+      if (activeToken) {
+        const prompt = document.createElement('div');
+        prompt.className = 'search-suggestion-prompt';
+        prompt.textContent = `⌞  Search for ${query}`;
+        menu.append(prompt);
+        if (!matches.length) {
+          const empty = document.createElement('div');
+          empty.className = 'search-suggestion-empty';
+          empty.textContent = 'No matching saved values';
+          menu.append(empty);
+        }
+      }
       matches.forEach((item, index) => {
         const option = document.createElement('button');
         option.type = 'button';
@@ -450,9 +490,10 @@
         value.textContent = item.value;
         const kind = document.createElement('span');
         kind.className = 'search-suggestion-kind';
-        kind.textContent = item.kind;
+        kind.textContent = activeToken && activeToken.field.toLocaleLowerCase() === 'tag' ? 'TAG' : item.kind;
+        if (activeToken) kind.classList.add('search-suggestion-kind-token');
         option.append(value, kind);
-        option.addEventListener('mousedown', event => event.preventDefault());
+        option.addEventListener('pointerdown', event => event.preventDefault());
         option.addEventListener('click', () => selectSuggestion(item));
         menu.append(option);
       });

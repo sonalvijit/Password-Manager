@@ -276,7 +276,8 @@ def site_favicon_url(value, site_name=""):
         "nexon.com":"nexon.ico",
         "cosmoslayers.in":"cosmoslayers.in.png",
         "upsconline.nic.in":"gov_symbol.png",
-        "upsconline.gov.in":"gov_symbol.png"
+        "upsconline.gov.in":"gov_symbol.png",
+        "lusterscans.com":"luster-scans.jpg",
     }
     for domain, filename in local_favicons.items():
         if hostname_value == domain or hostname_value.endswith(f".{domain}"):
@@ -526,7 +527,21 @@ def index():
     if not fernet:
         return redirect(url_for("login"))
 
-    query = request.args.get("q", "").strip().casefold()
+    raw_query = request.args.get("q", "").strip()
+    query_filters = []
+    query_text_parts = []
+    query_filter_fields = {"tag", "email", "email id", "username", "user id", "login id", "phone number", "mobile number", "mobile no", "id"}
+    for clause in raw_query.split(","):
+        if ":" in clause:
+            field_name, field_value = clause.split(":", 1)
+            field_name = field_name.strip().casefold()
+            field_value = field_value.strip().strip('"\'').casefold()
+            if field_name in query_filter_fields:
+                if field_value:
+                    query_filters.append((field_name, field_value))
+                continue
+        query_text_parts.append(clause.strip())
+    query = " ".join(part for part in query_text_parts if part).casefold()
     detail_filter = request.args.get("filter", "").strip()
     detail_filters = []
     for clause in detail_filter.split(","):
@@ -614,7 +629,7 @@ def index():
                 and filter_value in identifier["value"].casefold()
                 for identifier in item.get("login_ids", [])
             )
-            for filter_name, filter_value in detail_filters
+            for filter_name, filter_value in [*detail_filters, *query_filters]
         )
         tag_matches = not selected_tag or any(
             isinstance(tag, str) and tag.casefold() == selected_tag for tag in item_tags
