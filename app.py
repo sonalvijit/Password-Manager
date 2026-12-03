@@ -278,6 +278,7 @@ def site_favicon_url(value, site_name=""):
         "upsconline.nic.in":"gov_symbol.png",
         "upsconline.gov.in":"gov_symbol.png",
         "lusterscans.com":"luster-scans.jpg",
+        "uidai.gov.in":"Aadhaar.webp",
     }
     for domain, filename in local_favicons.items():
         if hostname_value == domain or hostname_value.endswith(f".{domain}"):
